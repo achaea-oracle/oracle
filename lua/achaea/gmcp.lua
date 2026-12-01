@@ -516,16 +516,29 @@ GMCPTrack["Comm.Channel.Text"] = function(message)
 	AddToHistory(channel, false, StripANSI(data.text))
 end -- function
 
+
+-- Normalisation function for GMCP Composer
+local function normalise(s)
+  return (s:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\n+$", ""))
+end
+
 GMCPTrack["IRE.Composer.Edit"] = function(message)
-	local message = json.decode(message)
-	local title = message.title
-	local text = message.text:gsub("\n", "\r\n")
-	text = utils.editbox("Enter your content below", title, text)
-	if not text then
-		SendNoEcho("*q")
-		SendNoEcho("no")
-	else
-		CallPlugin("b007454f07bf5e41d15f15a0", "SendGMCPPacket", "IRE.Composer.SetBuffer {" .. text .. "}")
-		SendNoEcho("*s")
-	end -- if
+  local data = json.decode(message)
+  local title = data.title or "Composer"
+
+  -- \r\n for display in the Windows edit box
+  local shown = normalise(data.text or ""):gsub("\n", "\r\n")
+  -- Get the text
+  local text = utils.editbox("Enter your content below", title, shown)
+  if not text then
+    SendNoEcho("*q")
+    SendNoEcho("no")
+    return
+  end -- if
+
+  -- Back to plain \n before sending
+  text = normalise(text)
+  -- Send it through the GMCP Plugin encoded.
+  CallPlugin("b007454f07bf5e41d15f15a0", "SendGMCPPacket", "IRE.Composer.SetBuffer " .. json.encode(text))
+  SendNoEcho("*s")
 end -- function
